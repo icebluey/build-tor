@@ -297,7 +297,11 @@ _build_openssl41() {
     rm -fr /tmp/openssl41
     make DESTDIR=/tmp/openssl41 install_sw
     cd /tmp/openssl41
-    sed 's|http://|https://|g' -i usr/lib64/pkgconfig/*.pc
+    # Only for debian/ubuntu
+    mkdir -p usr/include/x86_64-linux-gnu/openssl
+    chmod 0755 usr/include/x86_64-linux-gnu/openssl
+    install -c -m 0644 usr/include/openssl/opensslconf.h usr/include/x86_64-linux-gnu/openssl/
+    sed 's|http://|https://|g' -i usr/lib/x86_64-linux-gnu/pkgconfig/*.pc
     _strip_files
     install -m 0755 -d "${_private_dir}"
     /bin/cp -af usr/lib/x86_64-linux-gnu/*.so* "${_private_dir}"/
