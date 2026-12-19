@@ -256,23 +256,58 @@ _build_openssl35() {
 
 _build_openssl41() {
     /sbin/ldconfig
-	local CC=gcc; export CC
+    local CC=gcc; export CC
     local CXX=g++; export CXX
     set -euo pipefail
-    local _tmp_dir="$(mktemp -d)"
+    local _private_dir="${_private_dir:-}"
+    # ---- detect distro family: rhel | debian ----
+    if [[ ! -r /etc/os-release ]]; then
+        echo "/etc/os-release not found or not readable" >&2
+        return 1
+    fi
+    local _os_id _os_like _family _libdir _openssldir
+    _os_id="$(. /etc/os-release; echo "${ID:-}")"
+    _os_like="$(. /etc/os-release; echo "${ID_LIKE:-}")"
+    case " ${_os_id} ${_os_like} " in
+        *" debian "*|*" ubuntu "*)
+            _family=debian
+            _libdir=/usr/lib/x86_64-linux-gnu
+            _openssldir=/etc/ssl
+            ;;
+        *" rhel "*|*" centos "*|*" fedora "*|*" almalinux "*|*" rocky "*)
+            _family=rhel
+            _libdir=/usr/lib64
+            _openssldir=/etc/pki/tls
+            ;;
+        *)
+            echo "Unsupported distribution (see /etc/os-release)" >&2
+            cat /etc/os-release
+            return 1
+            ;;
+    esac
+    local _tmp_dir
+    _tmp_dir="$(mktemp -d)"
     cd "${_tmp_dir}"
     _openssl41_ver="$(wget -qO- 'https://openssl-library.org/source/index.html' | grep 'openssl-4\.1\.' | sed 's|"|\n|g' | sed 's|/|\n|g' | grep -i '^openssl-4\.1\..*\.tar\.gz$' | cut -d- -f2 | sed 's|\.tar.*||g' | sort -V | uniq | tail -n 1)"
-    wget -c -t 9 -T 9 https://github.com/openssl/openssl/releases/download/openssl-${_openssl41_ver}/openssl-${_openssl41_ver}.tar.gz
+    if [[ -z "${_openssl41_ver}" ]]; then
+        echo "Failed to detect the latest OpenSSL 4.1.x version" >&2
+        return 1
+    fi
+    wget -c -t 9 -T 9 "https://github.com/openssl/openssl/releases/download/openssl-${_openssl41_ver}/openssl-${_openssl41_ver}.tar.gz"
     tar -xof openssl*.tar*
     rm -f openssl*.tar*
     cd openssl*
+    if [[ "${_family}" == "debian" ]]; then
+        # Only for debian/ubuntu
+        sed '/define X509_CERT_FILE .*OPENSSLDIR "/s|"/cert.pem"|"/certs/ca-certificates.crt"|g' -i include/internal/cryptlib.h
+    fi
     sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
-    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+	LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
     HASHBANGPERL=/usr/bin/perl
     ./Configure \
     --prefix=/usr \
-    --libdir=/usr/lib64 \
-    --openssldir=/etc/pki/tls \
+    --libdir="${_libdir}" \
+    --openssldir="${_openssldir}" \
     enable-zlib enable-zstd no-brotli \
     enable-argon2 enable-tls1_3 threads \
     enable-camellia enable-seed \
@@ -287,19 +322,26 @@ _build_openssl41() {
     no-module no-dso \
     shared linux-x86_64 '-DDEVRANDOM="\"/dev/urandom\""'
     perl configdata.pm --dump
-    make -j$(nproc --all) all
+    make -j"$(nproc --all)" all
     rm -fr /tmp/openssl41
     make DESTDIR=/tmp/openssl41 install_sw
     cd /tmp/openssl41
-    sed 's|http://|https://|g' -i usr/lib64/pkgconfig/*.pc
-    _strip_files
-    install -m 0755 -d "${_private_dir}"
-    /bin/cp -af usr/lib64/*.so* "${_private_dir}"/
+    if [[ "${_family}" == "debian" ]]; then
+        # Only for debian/ubuntu
+        mkdir -p usr/include/x86_64-linux-gnu/openssl
+        chmod 0755 usr/include/x86_64-linux-gnu/openssl
+        install -c -m 0644 usr/include/openssl/opensslconf.h usr/include/x86_64-linux-gnu/openssl/
+    fi
+    sed 's|http://|https://|g' -i ".${_libdir}"/pkgconfig/*.pc
+    if [[ -n "${_private_dir}" ]]; then
+        install -m 0755 -d "${_private_dir}"
+        /bin/cp -af ".${_libdir}"/*.so* "${_private_dir}"/
+    fi
     /bin/rm -fr /usr/include/openssl /usr/include/x86_64-linux-gnu/openssl
-    /bin/rm -f /usr/lib64/libcrypto.a
-    /bin/rm -f /usr/lib64/libssl.a
-    /bin/rm -f /usr/lib64/libcrypto.so
-    /bin/rm -f /usr/lib64/libssl.so
+    /bin/rm -f "${_libdir}/libcrypto.a"
+    /bin/rm -f "${_libdir}/libssl.a"
+    /bin/rm -f "${_libdir}/libcrypto.so"
+    /bin/rm -f "${_libdir}/libssl.so"
     sleep 1
     /bin/cp -afr * /
     sleep 1
@@ -307,7 +349,7 @@ _build_openssl41() {
     rm -fr "${_tmp_dir}"
     rm -fr /tmp/openssl41
     /sbin/ldconfig
-	export _openssl41_ver
+    export _openssl41_ver
 }
 
 _build_libevent() {
