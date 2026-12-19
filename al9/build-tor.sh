@@ -326,6 +326,7 @@ _build_openssl41() {
     rm -fr /tmp/openssl41
     make DESTDIR=/tmp/openssl41 install_sw
     cd /tmp/openssl41
+    _strip_files
     if [[ "${_family}" == "debian" ]]; then
         # Only for debian/ubuntu
         mkdir -p usr/include/x86_64-linux-gnu/openssl
