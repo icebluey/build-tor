@@ -279,7 +279,7 @@ _build_openssl41() {
     --prefix=/usr \
     --libdir=/usr/lib/x86_64-linux-gnu \
     --openssldir=/etc/ssl \
-    enable-zlib enable-zstd enable-brotli \
+    enable-zlib enable-zstd no-brotli \
     enable-argon2 enable-tls1_3 threads \
     enable-camellia enable-seed \
     enable-rfc3779 enable-sctp enable-cms \
@@ -425,7 +425,7 @@ rm -fr /usr/lib/x86_64-linux-gnu/tor
 
 _build_zlib
 _build_xz
-_build_brotli
+#_build_brotli
 _build_zstd
 #_build_openssl35
 _build_openssl41
