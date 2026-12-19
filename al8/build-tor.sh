@@ -244,7 +244,7 @@ _build_openssl35() {
     sed 's|http://|https://|g' -i usr/lib64/pkgconfig/*.pc
     _strip_files
     install -m 0755 -d "${_private_dir}"
-    /bin/cp -af usr/lib64/*.so* "${_private_dir}"/
+    cp -af usr/lib64/*.so* "${_private_dir}"/
     rm -fr /usr/include/openssl
     rm -fr /usr/include/x86_64-linux-gnu/openssl
     /bin/cp -afr * /
