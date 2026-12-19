@@ -255,12 +255,12 @@ _build_openssl35() {
 }
 
 _build_openssl41() {
-    /sbin/ldconfig
+    if [[ -x /sbin/ldconfig ]]; then /sbin/ldconfig; fi
     local CC=gcc; export CC
     local CXX=g++; export CXX
     set -euo pipefail
     local _private_dir="${_private_dir:-}"
-    # ---- detect distro family: rhel | debian ----
+    # ---- detect distro family: rhel | debian | alpine ----
     if [[ ! -r /etc/os-release ]]; then
         echo "/etc/os-release not found or not readable" >&2
         return 1
@@ -278,6 +278,11 @@ _build_openssl41() {
             _family=rhel
             _libdir=/usr/lib64
             _openssldir=/etc/pki/tls
+            ;;
+        *" alpine "*)
+            _family=alpine
+            _libdir=/usr/lib
+            _openssldir=/etc/ssl
             ;;
         *)
             echo "Unsupported distribution (see /etc/os-release)" >&2
@@ -302,7 +307,7 @@ _build_openssl41() {
         sed '/define X509_CERT_FILE .*OPENSSLDIR "/s|"/cert.pem"|"/certs/ca-certificates.crt"|g' -i include/internal/cryptlib.h
     fi
     sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
-    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS:-}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
     HASHBANGPERL=/usr/bin/perl
     ./Configure \
     --prefix=/usr \
@@ -349,7 +354,7 @@ _build_openssl41() {
     cd /tmp
     rm -fr "${_tmp_dir}"
     rm -fr /tmp/openssl41
-    /sbin/ldconfig
+    if [[ -x /sbin/ldconfig ]]; then /sbin/ldconfig; fi
     export _openssl41_ver
 }
 
