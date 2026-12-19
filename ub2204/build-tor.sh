@@ -258,6 +258,64 @@ _build_openssl35() {
     /sbin/ldconfig
 }
 
+_build_openssl41() {
+    /sbin/ldconfig
+	local CC=gcc; export CC
+    local CXX=g++; export CXX
+    set -euo pipefail
+    local _tmp_dir="$(mktemp -d)"
+    cd "${_tmp_dir}"
+    _openssl41_ver="$(wget -qO- 'https://openssl-library.org/source/index.html' | grep 'openssl-4\.1\.' | sed 's|"|\n|g' | sed 's|/|\n|g' | grep -i '^openssl-4\.1\..*\.tar\.gz$' | cut -d- -f2 | sed 's|\.tar.*||g' | sort -V | uniq | tail -n 1)"
+    wget -c -t 9 -T 9 https://github.com/openssl/openssl/releases/download/openssl-${_openssl41_ver}/openssl-${_openssl41_ver}.tar.gz
+    tar -xof openssl*.tar*
+    rm -f openssl*.tar*
+    cd openssl*
+    # Only for debian/ubuntu
+    sed '/define X509_CERT_FILE .*OPENSSLDIR "/s|"/cert.pem"|"/certs/ca-certificates.crt"|g' -i include/internal/cryptlib.h
+    sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
+    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
+    HASHBANGPERL=/usr/bin/perl
+    ./Configure \
+    --prefix=/usr \
+    --libdir=/usr/lib/x86_64-linux-gnu \
+    --openssldir=/etc/ssl \
+    enable-zlib enable-zstd enable-brotli \
+    enable-argon2 enable-tls1_3 threads \
+    enable-camellia enable-seed \
+    enable-rfc3779 enable-sctp enable-cms \
+    enable-dsa enable-ec enable-ech enable-ecx \
+    enable-ec_nistp_64_gcc_128 \
+    enable-poly1305 enable-quic \
+    enable-ml-kem enable-ml-dsa enable-slh-dsa \
+    enable-md2 enable-rc5 \
+    no-mdc2 no-ec2m no-ktls \
+    no-sm2 no-sm2-precomp no-sm3 no-sm4 \
+    no-module no-dso \
+    shared linux-x86_64 '-DDEVRANDOM="\"/dev/urandom\""'
+    perl configdata.pm --dump
+    make -j$(nproc --all) all
+    rm -fr /tmp/openssl41
+    make DESTDIR=/tmp/openssl41 install_sw
+    cd /tmp/openssl41
+    sed 's|http://|https://|g' -i usr/lib64/pkgconfig/*.pc
+    _strip_files
+    install -m 0755 -d "${_private_dir}"
+    /bin/cp -af usr/lib/x86_64-linux-gnu/*.so* "${_private_dir}"/
+    /bin/rm -fr /usr/include/openssl /usr/include/x86_64-linux-gnu/openssl
+    /bin/rm -f /usr/lib/x86_64-linux-gnu/libcrypto.a
+    /bin/rm -f /usr/lib/x86_64-linux-gnu/libssl.a
+    /bin/rm -f /usr/lib/x86_64-linux-gnu/libcrypto.so
+    /bin/rm -f /usr/lib/x86_64-linux-gnu/libssl.so
+    sleep 1
+    /bin/cp -afr * /
+    sleep 1
+    cd /tmp
+    rm -fr "${_tmp_dir}"
+    rm -fr /tmp/openssl41
+    /sbin/ldconfig
+	export _openssl41_ver
+}
+
 _build_libevent() {
     /sbin/ldconfig
     set -euo pipefail
@@ -369,7 +427,8 @@ _build_zlib
 _build_xz
 _build_brotli
 _build_zstd
-_build_openssl35
+#_build_openssl35
+_build_openssl41
 _build_libevent
 _build_libseccomp
 _build_tor
