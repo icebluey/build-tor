@@ -263,16 +263,17 @@ _build_openssl41() {
     cd "${_tmp_dir}"
     _openssl41_ver="$(wget -qO- 'https://openssl-library.org/source/index.html' | grep 'openssl-4\.1\.' | sed 's|"|\n|g' | sed 's|/|\n|g' | grep -i '^openssl-4\.1\..*\.tar\.gz$' | cut -d- -f2 | sed 's|\.tar.*||g' | sort -V | uniq | tail -n 1)"
     wget -c -t 9 -T 9 https://github.com/openssl/openssl/releases/download/openssl-${_openssl41_ver}/openssl-${_openssl41_ver}.tar.gz
-    tar -xof openssl-*.tar*
-    rm -f openssl-*.tar*
-    cd openssl-*
+    tar -xof openssl*.tar*
+    rm -f openssl*.tar*
+    cd openssl*
     sed '/install_docs:/s| install_html_docs||g' -i Configurations/unix-Makefile.tmpl
+    LDFLAGS=''; LDFLAGS="${_ORIG_LDFLAGS}"' -Wl,--disable-new-dtags -Wl,-rpath,\$$ORIGIN'; export LDFLAGS
     HASHBANGPERL=/usr/bin/perl
     ./Configure \
     --prefix=/usr \
     --libdir=/usr/lib64 \
     --openssldir=/etc/pki/tls \
-    enable-zlib enable-zstd enable-brotli \
+    enable-zlib enable-zstd no-brotli \
     enable-argon2 enable-tls1_3 threads \
     enable-camellia enable-seed \
     enable-rfc3779 enable-sctp enable-cms \
@@ -418,7 +419,7 @@ rm -fr /usr/lib64/tor
 
 _build_zlib
 _build_xz
-_build_brotli
+#_build_brotli
 _build_zstd
 #_build_openssl35
 _build_openssl41
